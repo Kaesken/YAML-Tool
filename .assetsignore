@@ -2,3 +2,4 @@
 .wrangler
 wrangler.toml
 CHANGELOG.md
+node_modules

@@ -1,5 +1,6 @@
 // Import each sample profile, rebuild it, and compare what Lich would load
-// (base.yaml merged with the profile) before and after.
+// (base.yaml merged with the profile) before and after, deprecated settings
+// converted.
 const {load,tick,psych}=require('./load');const fs=require('fs'),path=require('path');
 const dir=path.join(__dirname,'../../dr-scripts/profiles/Samples');
 const files=fs.readdirSync(dir,{recursive:true}).filter(f=>/\.yaml$/.test(f)).map(f=>path.join(dir,f));
@@ -10,11 +11,12 @@ const canon=x=>Array.isArray(x)?x.map(canon):(x&&typeof x==='object')?Object.fro
   for(const f of files){
     const text=fs.readFileSync(f,'utf8'); const o=psych(text); if(!o.ok||!o.data){ console.log('skip',path.basename(f)); continue; }
     const dom=load(); await tick(300); const w=dom.window; w.confirm=()=>true;
-    if(o.data.guild){} 
     w.importProfile(text); await tick(150);
     const y=w.buildYAML(); const p=psych(y);
     if(!p.ok){ console.log('PSYCH FAIL',path.basename(f),p.error); bad++; continue; }
-    const A=Object.assign({},base,o.data), B=Object.assign({},base,p.data);
+    // import removes deprecated settings, so compare with the page's own
+    // conversion of the original (every other key must come back unchanged)
+    const A=Object.assign({},base,w.migrateProfile(o.data,{unknown:false}).doc), B=Object.assign({},base,p.data);
     const diffs=[...new Set([...Object.keys(A),...Object.keys(B)])].filter(k=>JSON.stringify(canon(A[k]??null))!==JSON.stringify(canon(B[k]??null)));
     if(diffs.length||dom.errors.length){ bad++; console.log(path.relative(dir,f),'DIFF',diffs.map(k=>k+': '+String(JSON.stringify(A[k])).slice(0,90)+' => '+String(JSON.stringify(B[k])).slice(0,90)).join('\n   '),dom.errors.slice(0,2)); }
   }
