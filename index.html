@@ -23,6 +23,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--mono);font-size:15
 #header-left h1{font-size:17px;color:var(--blue);font-weight:bold}
 #header-left small{font-size:12px;color:var(--text3)}
 #nav{display:flex;gap:3px;flex-wrap:wrap}
+#header-right{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .nav-btn{background:transparent;border:1px solid var(--border);border-radius:4px;color:var(--text3);
   padding:3px 9px;font-size:12px;cursor:pointer;font-family:var(--mono);transition:all .15s}
 .nav-btn:hover{color:var(--text2);border-color:var(--text3)}
@@ -185,7 +186,10 @@ select option{background:var(--bg3)}
     <small id="header-sub">Character · No guild · No hometown</small>
     <small id="data-status" style="display:block;font-size:11px;color:var(--text3);margin-top:2px">Loading data from dr-scripts main…</small>
   </div>
-  <div id="nav"></div>
+  <div id="header-right">
+    <div id="nav"></div>
+    <button type="button" class="btn danger small" id="reset-all" onclick="resetEverything()" title="Erase everything you've entered and start fresh">Reset</button>
+  </div>
 </div>
 <div id="main">
 
@@ -1639,6 +1643,7 @@ function restoreFields(f){
   });
 }
 function saveState(){
+  if(window.__resetting) return;
   try{
     const keepS={}; Object.keys(S).forEach(k=>{ if(k!=='step') keepS[k]=S[k] instanceof Set?{__set:[...S[k]]}:S[k]; });
     localStorage.setItem(SAVE_KEY,JSON.stringify({S:keepS,T,touched:[...TOUCHED],fields:snapshotFields(),textbookType,saved:Date.now()}));
@@ -1660,11 +1665,16 @@ function loadSavedState(){
   restoreFields(f);
   return true;
 }
-function clearSavedState(){
-  if(!window.confirm('Clear everything you have entered and start over?')) return;
-  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
-  location.reload();
+// Erases everything: the form, the pasted YAML, and the progress saved in this
+// browser. A fresh navigation (not reload) so browsers don't refill the fields.
+function resetEverything(){
+  if(!window.confirm('Reset erases everything you have entered, including your progress saved in this browser. This can\u2019t be undone.\n\nReset now?')) return;
+  clearTimeout(__saveTimer); __saveTimer=null; window.__resetting=true;
+  try{ Object.keys(localStorage).filter(k=>/^yamltool/.test(k)).forEach(k=>localStorage.removeItem(k)); localStorage.removeItem(SAVE_KEY); }catch(e){}
+  try{ sessionStorage.clear(); }catch(e){}
+  location.replace(location.href.split('#')[0]);
 }
+function clearSavedState(){ resetEverything(); }
 
 
 
