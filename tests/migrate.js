@@ -22,6 +22,8 @@ prehunt_buffs: 1234
 safety_exit_on_bleeding: true
 theurgy_prayer_mat_room:
   id: 1900
+pick:
+  harvest_traps: true
 always_pick_blind: true
 never_pick_blind: false
 pick_blind: true
@@ -69,7 +71,12 @@ my_own_script_setting: 5
   ok(L.theurgy_prayer_mat_room===1900,'theurgy_prayer_mat_room {id} → room number');
   ok(L.pick.pick_quick_threshold===16&&!('always_pick_blind' in D)&&!('never_pick_blind' in D)&&!('pick_blind' in D),'always/never_pick_blind and pick_blind removed → pick: pick_quick_threshold: 16');
   ok(L.pick.component_container==='thigh bag'&&!('component_container' in D),'component_container → pick: component_container');
-  ok(Object.keys(base.pick).every(k=>k in L.pick),'pick keeps every base.yaml sub-key (Lich replaces whole hashes)');
+  ok(L.pick.harvest_traps===true,'pick keeps the profile\'s own pick settings');
+  // a profile that doesn't pick boxes gets no pick: hash from deprecated picking settings
+  { const n=await run('hometown: Crossing\nalways_pick_blind: true\npick_blind: true\ncomponent_container: thigh bag\n');
+    ok(n.p.ok&&!('pick' in n.p.data)&&!('always_pick_blind' in n.p.data)&&!('pick_blind' in n.p.data)&&!('component_container' in n.p.data)&&/doesn.t pick boxes/.test(n.report),'not picking boxes: deprecated picking settings removed, no pick: block written');
+    const t=await run('hometown: Crossing\nsell_loot_traps: true\ncomponent_container: thigh bag\n');
+    ok(t.p.ok&&t.p.data.pick&&t.p.data.pick.component_container==='thigh bag'&&Object.keys(base.pick).every(k=>k in t.p.data.pick),'sell_loot_traps still gets component_container under a full pick: (Lich replaces whole hashes)'); }
   ok(!('picking_box_storage' in D)&&/picking_box_storage.*too_hard_container/.test(a.report),'picking_box_storage removed and flagged with its replacement');
   ok(JSON.stringify(L.training_box_list)==='["cabinet"]'&&D.picking_lockbox==='cabinet','picking_lockbox added to training_box_list and kept (lockbox/trade read it)');
   ok(L.plantheal_settings&&L.plantheal_settings.hug_count===5&&L.plantheal_settings.healing_room===851,'plantheal flat settings → plantheal_settings');

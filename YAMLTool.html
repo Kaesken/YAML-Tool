@@ -1515,7 +1515,7 @@ function buildDoc(){
   D.rawError=raw.ok?null:raw.error;
   // Deprecated settings never reach the file, wherever they came from (Extra
   // YAML, a settings group, an import): the same conversion as on import.
-  const mig=migrateProfile(D.all,{unknown:false});
+  const mig=migrateProfile(D.all,{unknown:false,picksBoxes:!!T.hasBoxes||isHash(D.all.pick)});
   Object.keys(D.all).forEach(k=>{ if(!(k in mig.doc)){ const s=D.sections.find(x=>x.title===D.owner[k]); if(s) delete s.data[k]; delete D.all[k]; delete D.owner[k]; } });
   Object.keys(mig.doc).forEach(k=>{ if(k in D.all&&deepEq(D.all[k],mig.doc[k])) return;
     let s=D.sections.find(x=>x.title===D.owner[k]); if(!s){ sec('Updated from deprecated settings'); s=cur; }
@@ -4239,18 +4239,24 @@ function migrateProfile(src,opts){
   }
   // pick.lic rewrite (#7303): always/never_pick_blind → pick: pick_quick_threshold
   // (anything below the threshold is picked blind: 16 = always, 0 = never)
+  // Only a profile that picks boxes gets a pick: hash. Lich replaces the whole
+  // hash, so writing one means writing all of base.yaml's pick settings.
+  const picks=opts.picksBoxes!=null?!!opts.picksBoxes:isHash(src.pick);
+  const noPick='deprecated, and this profile doesn\u2019t pick boxes (Locksmithing is off), so nothing replaces it.';
   const userQT=isHash(src.pick)&&src.pick.pick_quick_threshold!=null;
   let qtBy=null;
   [['always_pick_blind',16],['never_pick_blind',0]].forEach(([o,n])=>{
     if(!has(o)) return;
     if(doc[o]!==true) removed.push({key:o,msg:'no longer read; it was off, so nothing changes.'});
+    else if(!picks) removed.push({key:o,msg:noPick});
     else if(userQT) removed.push({key:o,msg:`no longer read; your pick: pick_quick_threshold (${src.pick.pick_quick_threshold}) already decides this.`});
     else if(qtBy) manual.push({key:o,msg:`no longer read, and it contradicts ${qtBy}. pick: pick_quick_threshold was set from ${qtBy}; change it if that's wrong.`});
     else { hashFor(doc,'pick').pick_quick_threshold=n; qtBy=o; fixed.push({key:o,msg:`replaced by pick: pick_quick_threshold: ${n}.`}); }
     delete doc[o];
   });
   if(has('pick_blind')){
-    if(doc.pick_blind===true&&!userQT&&!qtBy){ hashFor(doc,'pick').pick_quick_threshold=16; fixed.push({key:'pick_blind',msg:'deprecated; replaced by pick: pick_quick_threshold: 16 (always pick blind). ulfhara\u2019s "blind until Locksmithing locks" mode goes with it.'}); }
+    if(doc.pick_blind===true&&!picks) removed.push({key:'pick_blind',msg:noPick});
+    else if(doc.pick_blind===true&&!userQT&&!qtBy){ hashFor(doc,'pick').pick_quick_threshold=16; fixed.push({key:'pick_blind',msg:'deprecated; replaced by pick: pick_quick_threshold: 16 (always pick blind). ulfhara\u2019s "blind until Locksmithing locks" mode goes with it.'}); }
     else removed.push({key:'pick_blind',msg:doc.pick_blind===true?'deprecated; your pick: pick_quick_threshold already decides when to pick blind.':'deprecated, and it was off.'});
     delete doc.pick_blind;
   }
@@ -4262,7 +4268,9 @@ function migrateProfile(src,opts){
   // component_container moved under pick (pick.lic and sell-loot read pick's first)
   if(has('component_container')){
     const p=isHash(doc.pick)?doc.pick:null;
-    if(set(doc.component_container)&&!(p&&set(p.component_container))){ hashFor(doc,'pick').component_container=doc.component_container; fixed.push({key:'component_container',msg:`moved to pick: component_container: ${fmtVal(doc.component_container)}.`}); }
+    // sell-loot also reads it (sell_loot_traps), even when not picking boxes
+    if(set(doc.component_container)&&!picks&&doc.sell_loot_traps!==true) removed.push({key:'component_container',msg:noPick+' (sell_loot_traps is off too.)'});
+    else if(set(doc.component_container)&&!(p&&set(p.component_container))){ hashFor(doc,'pick').component_container=doc.component_container; fixed.push({key:'component_container',msg:`moved to pick: component_container: ${fmtVal(doc.component_container)}.`}); }
     else removed.push({key:'component_container',msg:set(doc.component_container)?'pick: component_container is already set and takes priority.':'it was empty.'});
     delete doc.component_container;
   }
