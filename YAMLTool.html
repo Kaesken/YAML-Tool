@@ -60,6 +60,9 @@ select option{background:var(--bg3)}
 .toggle-mini .toggle-thumb{width:10px;height:10px;top:3px;left:3px}
 .toggle-mini.on .toggle-thumb{left:15px}
 .toggle-label{font-size:13px;color:var(--text2)}
+.migrate-report{margin-top:10px;font-size:12.5px;color:var(--text2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;background:var(--bg3)}
+.migrate-report .mr-sec{margin:4px 0}.migrate-report .mr-sec>b{color:var(--green)}.migrate-report .mr-sec.warn>b{color:var(--amber)}
+.migrate-report ul{margin:3px 0 6px 18px;padding:0}.migrate-report li{margin:2px 0;overflow-wrap:anywhere}.migrate-report code{font-size:11.5px;color:var(--blue2)}
 .tag{display:inline-flex;align-items:center;gap:5px;background:var(--bg3);border:1px solid var(--border);
   border-radius:4px;padding:3px 9px;font-size:13px;color:var(--text2);margin:0 4px 4px 0}
 .tag .x{color:var(--red);cursor:pointer;font-weight:bold;line-height:1}
@@ -221,14 +224,16 @@ select option{background:var(--bg3)}
   </div>
   <div class="card">
     <div class="sec-head">Start from your existing YAML <span class="hint">optional</span></div>
-    <p style="font-size:13px;color:var(--text2);margin-bottom:8px">Paste your current <b>Name-setup.yaml</b>. Fields this tool knows are filled in; every other setting is kept exactly as it is and written back into the new file.</p>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:8px">Paste your current <b>Name-setup.yaml</b>. Fields this tool knows are filled in; every other setting is kept and written back into the new file. Old profiles are brought up to date: renamed settings get their new names, settings no script reads any more are removed, and anything that needs your decision is listed below.</p>
     <textarea id="importYaml" style="min-height:70px" placeholder="paste your YAML here"></textarea>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <button class="btn primary" onclick="importProfile()">Read my YAML</button>
+      <label style="font-size:12px;color:var(--text2);display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="migrateOnImport" checked> Update outdated settings</label>
       <button class="btn" onclick="clearSavedState()">Start over</button>
       <span id="import-status" style="font-size:12px;color:var(--green)"></span>
       <span id="save-status" style="font-size:12px;color:var(--text3)">Your work is saved in this browser as you go.</span>
     </div>
+    <div id="migrate-report" class="migrate-report" style="display:none"></div>
   </div>
   <div class="card">
     <div class="sec-head">Character basics</div>
@@ -4171,6 +4176,190 @@ function renderImportStatus(total,filled){
   st.innerHTML=(total!=null?`✓ Read ${total} settings: ${filled} filled into the form, ${Object.keys(S.imported).length} kept as they are. `:'')+
     (ov.length?`<br>These are kept exactly as in your file because the form would write them differently — remove one to let the form write it: `+ov.map(k=>`<span class="tag">${t2esc(k)} <span class="tag-x" onclick="delete S.importOverride['${k}'];renderImportStatus();updateCurrentPreview()">✕</span></span>`).join(''):'');
 }
+// ════════════════════════════════════════════════════════
+//  UPDATING OLD PROFILES
+//  Settings dr-scripts / Lich have renamed or stopped reading, each checked
+//  against the code that reads them (validate.lic's deprecation checks,
+//  RETIRED_KEYS, and the scripts' own runtime warnings). A setting is changed
+//  only when the code shows exactly what replaced it; anything that needs a
+//  decision is listed for the user and left alone.
+// ════════════════════════════════════════════════════════
+// Top-level settings scripts read that base.yaml doesn't declare (generated
+// by tests/gen/scan_known_keys.rb, as validate.lic builds its known keys).
+const KNOWN_SCRIPT_KEYS=["OST_use_waggle","activation","adaptive","after","almanac_priority_skills","ambush_stun_weapons","arguments","auto_start","autoloot_metals","automap_confirm","bank_town","before","blade","bleed_bot","bleed_bot_room","boggle_junk","bonebug","buffer_size","capture_container_override","carve","carve_past_ring_capacity","cast_attunement_threshold","cast_concentration_threshold","cast_fatigue_threshold","cast_room","cast_threshold_delay","check_discern_timer","clean_list_of_mastered","collect","combat_spell_training","combat_trainer_gear_set","companion_corn_storage","companion_meat_storage","companion_milk_storage","component_container","construct","container","contract_container","coordinator_hunting_cleanup","coordinator_hunting_tasks","coordinator_town_tasks","crafting_hometown","current","custom","custom_invoke_message","custom_spell_prep","damaris_weapon_sets","debug","debug_mode","deed_steel_ingot","default_container","droughtmans","droughtmans_loot_container","droughtmans_step_delay","elemental_charge_minimum_level","elemental_charge_room","emit_attacks","empty_values","enabled","engineering_tools","entry_type","ephemeron","esp_listen_all","executable","fallback_max_hp","fenvol_container","fenvol_discard_list","forage_container","forage_locations","force_crafting_town","forge_private_forge_cost","forge_show_progress","forge_use_private_forge","friends","full_rings_container","gem_kit_name","grand_container","harvest_traps","have_divination_bones","have_training_box","he_use_herbs_remedies","healer_waggle_set","height","icon_container","icon_name","icon_room","import_constructs_list","import_undeads_list","initial_grand","innocence","inspect","interval","is_empath","item_whitelist","junk","keep_scrolls","kiosk_noun","knackstone_container","knackstone_debug","knackstone_noun","knackstone_preferences","knackstone_worn","knitting_tools","lich_triggers","lighter","lighter_tied_to","load","lockpick_buffs","lockpick_force_disarm_careful","lockpick_ignore_difficulty","loot","loot_container","lootables","magic_training","magic_training_before_startup","markup","master_container","max_priority_mindstate","max_search_count","max_threads","minimum_bundle_withdrawal","minimum_pouch_withdrawal","minimum_refill","mountable_dismount","mountable_item","mountable_verb","mute_old_inventory","necro_corpse_priority","necro_safe_room_use_material","never_wait","nexus_town","object_id","passive","passive_scripts","personal_map_targets","personal_wayto_overrides","pick_blind","picking_lockbox","picking_pet_box_source","pipe","plant_room","plantheal_settings","pocket_container","position","prehunt_buffs","prioritize_rooms","quit_early","rb","redeem_contract","reject","repair_town","replace","research","reserve","retry","reward_container","ring_picks","ritual_focus","riverhaven_password","room","room_blacklist","room_priority_type","rope_adjective","runestone_name","safe_mode","safety_exit_on_bleeding","safety_untendable_threshold","sanowret_force_exhale","scholarship_limit","scroll_sorter","second_to_last_page","set_name","settings_for","shockquest_cooldown_seconds","shockquest_max_retries","shockquest_meditation_spots","shockquest_retry_interval_seconds","sigil_harvest_settings","sigil_walk_rooms","skip_bank","slider_box","sliver_recast_delay","smoke_images","smoke_room","sort_inv_command","sort_look_items_command","sort_look_others","spare_gem_pouch_target","stack_scrolls","steel_refine_factor","summoned_weapons_adjective","tailoring_belt","target_deposit","task_crafting_room","task_get_tools_on_completion","task_loot_bag","task_no_repair","task_self_repair","task_use_boost","time_between_exhales","to_yaml","tome_name","track_damage","track_statuses","track_ucs","track_wounds","trading_limit","train_appraisal_with_gear","train_appraisal_with_pouches","trash_container","trash_excess_scrolls","ulfhara","undead","use_barrage_attacks","use_private_forge","verbose","wait_in_place","weapon","weapon_name","width","wild_mana_amount","workorders_no_repair_tools","yml"];
+const LOADER_KEYS=['include','union_keys'];
+function isHash(x){ return x&&typeof x==='object'&&!Array.isArray(x); }
+function fmtVal(x){ try{ return JSON.stringify(x); }catch(e){ return String(x); } }
+// Lich replaces a whole top-level hash, so a sub-key added to a hash the
+// profile doesn't set starts from base.yaml's hash.
+function hashFor(doc,k){ if(!isHash(doc[k])) doc[k]=isHash(baseVal(k))?baseVal(k):{}; return doc[k]; }
+function migrateProfile(src){
+  const doc=deepClone(src), fixed=[], removed=[], manual=[];
+  const has=k=>Object.prototype.hasOwnProperty.call(doc,k);
+  const set=v=>v!==undefined&&v!==null&&v!=='';
+  // old key → new key with the same value
+  [['use_barb_combos','use_analyze_combos','combat-trainer'],
+   ['knitting_tools','outfitting_tools','taskmaster/workorders'],
+   ['tailoring_belt','outfitting_belt','taskmaster/workorders']].forEach(([o,n,who])=>{
+    if(!has(o)) return;
+    if(has(n)) removed.push({key:o,msg:`${n} is already set, so the old ${o} (${fmtVal(doc[o])}) was dropped.`});
+    else { doc[n]=doc[o]; fixed.push({key:o,msg:`renamed to ${n} (${who} reads the new name).`}); }
+    delete doc[o];
+  });
+  // prehunt_buffs: the room number became prehunt_buffing_room (a hash/list here is something else)
+  if(has('prehunt_buffs')&&!isHash(doc.prehunt_buffs)&&!Array.isArray(doc.prehunt_buffs)){
+    if(set(doc.prehunt_buffs)&&!set(doc.prehunt_buffing_room)){ doc.prehunt_buffing_room=doc.prehunt_buffs; fixed.push({key:'prehunt_buffs',msg:`renamed to prehunt_buffing_room: ${fmtVal(doc.prehunt_buffs)}.`}); }
+    else removed.push({key:'prehunt_buffs',msg:'replaced by prehunt_buffing_room.'});
+    delete doc.prehunt_buffs;
+  }
+  // safety_exit_on_bleeding meant "stop on bleeding" + "stop when stunned at low health"
+  if(has('safety_exit_on_bleeding')){
+    if(doc.safety_exit_on_bleeding===true){
+      if(!has('stop_hunting_if_bleeding')) doc.stop_hunting_if_bleeding=true;
+      if(!has('safety_exit_when_stunned')) doc.safety_exit_when_stunned=true;
+      fixed.push({key:'safety_exit_on_bleeding',msg:'split into stop_hunting_if_bleeding: true and safety_exit_when_stunned: true, which together do what it did.'});
+    } else removed.push({key:'safety_exit_on_bleeding',msg:'replaced by stop_hunting_if_bleeding and safety_exit_when_stunned; it was off, so nothing changes.'});
+    delete doc.safety_exit_on_bleeding;
+  }
+  // theurgy_prayer_mat_room: {id: 1900} → 1900
+  if(isHash(doc.theurgy_prayer_mat_room)&&doc.theurgy_prayer_mat_room.id!=null){
+    const id=doc.theurgy_prayer_mat_room.id; doc.theurgy_prayer_mat_room=/^\d+$/.test(String(id))?Number(id):id;
+    fixed.push({key:'theurgy_prayer_mat_room',msg:`changed from "id: ${id}" to the room number ${id}.`});
+  }
+  // pick.lic rewrite (#7303): always/never_pick_blind → pick: pick_quick_threshold
+  // (anything below the threshold is picked blind: 16 = always, 0 = never)
+  const userQT=isHash(src.pick)&&src.pick.pick_quick_threshold!=null;
+  let qtBy=null;
+  [['always_pick_blind',16],['never_pick_blind',0]].forEach(([o,n])=>{
+    if(!has(o)) return;
+    if(doc[o]!==true) removed.push({key:o,msg:'no longer read; it was off, so nothing changes.'});
+    else if(userQT) removed.push({key:o,msg:`no longer read; your pick: pick_quick_threshold (${src.pick.pick_quick_threshold}) already decides this.`});
+    else if(qtBy) manual.push({key:o,msg:`no longer read, and it contradicts ${qtBy}. pick: pick_quick_threshold was set from ${qtBy}; change it if that's wrong.`});
+    else { hashFor(doc,'pick').pick_quick_threshold=n; qtBy=o; fixed.push({key:o,msg:`replaced by pick: pick_quick_threshold: ${n}.`}); }
+    delete doc[o];
+  });
+  if(doc.pick_blind===true&&!userQT&&!qtBy){
+    hashFor(doc,'pick').pick_quick_threshold=16;
+    fixed.push({key:'pick_blind',msg:'pick.lic no longer reads pick_blind, so pick: pick_quick_threshold: 16 was added to keep picking blind. pick_blind is kept because ulfhara still reads it.'});
+  }
+  if(has('picking_box_storage')){
+    if(set(doc.picking_box_storage)) manual.push({key:'picking_box_storage',msg:`no longer read (was ${fmtVal(doc.picking_box_storage)}). Set pick: too_hard_container and/or pick: blacklist_container instead.`});
+    else removed.push({key:'picking_box_storage',msg:'no longer read, and it was empty.'});
+    delete doc.picking_box_storage;
+  }
+  // component_container moved under pick (pick.lic and sell-loot read pick's first)
+  if(has('component_container')){
+    const p=isHash(doc.pick)?doc.pick:null;
+    if(set(doc.component_container)&&!(p&&set(p.component_container))){ hashFor(doc,'pick').component_container=doc.component_container; fixed.push({key:'component_container',msg:`moved to pick: component_container: ${fmtVal(doc.component_container)}.`}); }
+    else removed.push({key:'component_container',msg:set(doc.component_container)?'pick: component_container is already set and takes priority.':'it was empty.'});
+    delete doc.component_container;
+  }
+  // locksmithing: picking_lockbox → training_box_list
+  if(has('picking_lockbox')){
+    if(set(doc.picking_lockbox)){
+      const list=Array.isArray(doc.training_box_list)?doc.training_box_list:[];
+      if(!list.includes(doc.picking_lockbox)) list.push(doc.picking_lockbox);
+      doc.training_box_list=list; fixed.push({key:'picking_lockbox',msg:`moved into training_box_list (${fmtVal(list)}).`});
+    } else removed.push({key:'picking_lockbox',msg:'replaced by training_box_list, and it was empty.'});
+    delete doc.picking_lockbox;
+  }
+  // plantheal: flat settings → plantheal_settings (plantheal.lic's own table)
+  const PLANT={plant_total_touch_count:'hug_count',plant_custom_room:'plant_room',plant_drop_room:'plant_room',plant_healing_room:'healing_room',plant_prep_room:'prep_room',
+    plant_heal_past_ML:'heal_past_ml',plant_empathy_threshold:'empathy_threshold',ritual_ev_mana:'ev_cast_mana',ritual_ev_extra_wait:'ev_extra_wait',ritual_focus_container:'focus_container'};
+  Object.entries(PLANT).forEach(([o,n])=>{
+    if(!has(o)) return;
+    if(doc[o]!=null){ const ps=isHash(doc.plantheal_settings)?doc.plantheal_settings:(doc.plantheal_settings={});
+      if(!(n in ps)){ ps[n]=doc[o]; fixed.push({key:o,msg:`moved to plantheal_settings: ${n}.`}); }
+      else removed.push({key:o,msg:`plantheal_settings: ${n} is already set.`}); }
+    else removed.push({key:o,msg:`replaced by plantheal_settings: ${n}, and it was empty.`});
+    delete doc[o];
+  });
+  // gear entries: worn → is_worn
+  if(Array.isArray(doc.gear)) doc.gear.forEach(g=>{
+    if(!isHash(g)) return;
+    [':worn','worn'].forEach(w=>{ if(w in g){ const n=w[0]===':'?':is_worn':'is_worn'; if(!(n in g)) g[n]=g[w]; delete g[w];
+      fixed.push({key:'gear',msg:`${[g[':adjective']||g.adjective,g[':name']||g.name].filter(Boolean).join(' ')||'an item'}: worn renamed to is_worn.`}); } });
+  });
+  // Mechanical Lore was removed from the game
+  if(Array.isArray(doc.crossing_training)&&doc.crossing_training.includes('Mechanical Lore')){
+    doc.crossing_training=doc.crossing_training.filter(s=>s!=='Mechanical Lore');
+    fixed.push({key:'crossing_training',msg:'removed Mechanical Lore (no longer in the game). Engineering trains with crafting instead.'});
+  }
+  // nested settings no script reads
+  if(isHash(doc.astral_plane_training)&&'train_in_ap' in doc.astral_plane_training&&doc.astral_plane_training.train_in_ap!==false){
+    delete doc.astral_plane_training.train_in_ap; removed.push({key:'astral_plane_training',msg:'train_in_ap is no longer read and was removed.'});
+  }
+  if(isHash(doc.thanatology)&&'train_first_aid' in doc.thanatology){
+    const on=doc.thanatology.train_first_aid; delete doc.thanatology.train_first_aid;
+    (on?manual:removed).push({key:'thanatology',msg:'train_first_aid is no longer read and was removed.'+(on?' To train First Aid with rituals set thanatology: ritual_type: dissect (or cycle).':'')});
+  }
+  // settings no script reads, with nothing to carry over
+  const GONE={is_empath:'your guild is read from the game now.',train_appraisal_with_pouches:'see appraisal_training in base.yaml.',train_appraisal_with_gear:'see appraisal_training in base.yaml.',
+    predict_event:'see astrology_training in base.yaml.',have_divination_bones:'divination_bones_storage alone is enough now.',have_training_box:'list the boxes in training_box_list instead.',
+    safety_untendable_threshold:'combat-trainer now stops on bleeding through stop_hunting_if_bleeding.',
+    check_discern_timer:'it is now check_discern_timer_in_hours (in hours; base.yaml uses 24).'};
+  Object.entries(GONE).forEach(([k,why])=>{ if(!has(k)) return;
+    const v=doc[k]; delete doc[k];
+    (k==='check_discern_timer'&&set(v)?manual:removed).push({key:k,msg:`no longer read (was ${fmtVal(v)}); ${why}`});
+  });
+  // need a decision: left in place
+  if(has('lockpick_buffs')&&(Array.isArray(doc.lockpick_buffs)?doc.lockpick_buffs.length:isHash(doc.lockpick_buffs)?Object.keys(doc.lockpick_buffs).length:set(doc.lockpick_buffs)))
+    manual.push({key:'lockpick_buffs',msg:'no longer read. Put these spells in a waggle set named "pick" (waggle_sets: pick:).'});
+  if(isHash(doc.astrology_buffs)&&doc.astrology_buffs.spells)
+    manual.push({key:'astrology_buffs',msg:'its spells list is no longer read. Put these spells in a waggle set named "astrology" (waggle_sets: astrology:).'});
+  if(doc.use_barrage_attacks)
+    manual.push({key:'use_barrage_attacks',msg:'no longer read. Add barrage: true to each Trader/Warrior Mage spell you want to barrage with.'});
+  if(typeof doc.crossing_training_sorcery==='string')
+    manual.push({key:'crossing_training_sorcery',msg:'should be a spell definition (like stealing_buffs), not text.'});
+  // keys no script reads: typos get a suggestion, like validate does
+  const known=new Set([...Object.keys(BASE_DEFAULTS),...KNOWN_SCRIPT_KEYS,...LOADER_KEYS]);
+  const unknown=Object.keys(doc).filter(k=>!known.has(k)).map(k=>({key:k,suggest:settingSuggestions(k,known)}));
+  return {doc,fixed,removed,manual,unknown};
+}
+function editDistance(a,b){
+  const r=[]; for(let i=0;i<=a.length;i++){ r[i]=[]; for(let j=0;j<=b.length;j++) r[i][j]=i===0?j:(j===0?i:0); }
+  for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++){
+    r[i][j]=Math.min(r[i-1][j]+1,r[i][j-1]+1,r[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]) r[i][j]=Math.min(r[i][j],r[i-2][j-2]+1);
+  }
+  return r[a.length][b.length];
+}
+function settingSuggestions(key,known){
+  const typos={};
+  known.forEach(c=>{ if(c===key||key.length<6||Math.abs(key.length-c.length)>2) return; const d=editDistance(key,c);
+    if(d===1||(d===2&&(c.startsWith(key)||key.startsWith(c)))) (typos[d]=typos[d]||[]).push(c); });
+  const best=Object.keys(typos).sort()[0]; if(best) return typos[best].sort();
+  const w=key.split('_'); if(w.length<2) return [];
+  return [...known].filter(c=>{ const f=c.split('_'); return f.length===w.length+1&&f.some((_,i)=>[...f.slice(0,i),...f.slice(i+1)].join('_')===w.join('_')); }).sort();
+}
+// Common reasons a profile stops loading that can be repaired safely.
+function readProfileText(text){
+  try{ return {doc:yload(text),notes:[]}; }catch(e){
+    const notes=[]; let t=String(text);
+    if(/^﻿/.test(t)){ t=t.replace(/^﻿/,''); }
+    if(/[‘’“”]/.test(t)){ t=t.replace(/[‘’]/g,"'").replace(/[“”]/g,'"'); notes.push('Curly quotes (from a word processor) were changed to plain quotes.'); }
+    if(/^\t+/m.test(t)){ t=t.replace(/^\t+/gm,m=>'  '.repeat(m.length)); notes.push('Tabs used for indentation were changed to two spaces each (YAML doesn’t allow tabs). Check that nested settings still line up.'); }
+    if(/ /.test(t)){ t=t.replace(/ /g,' '); notes.push('Non-breaking spaces were changed to normal spaces.'); }
+    if(notes.length){ try{ return {doc:yload(t),notes,text:t}; }catch(e2){ e=e2; } }
+    throw e;
+  }
+}
+function renderMigrationReport(m,notes){
+  const el=document.getElementById('migrate-report'); if(!el) return;
+  if(!m&&!(notes&&notes.length)){ el.innerHTML=''; el.style.display='none'; return; }
+  const li=(arr,f)=>arr.map(x=>`<li>${f(x)}</li>`).join('');
+  const k=x=>`<code>${t2esc(x.key)}</code> ${t2esc(x.msg)}`;
+  let h='';
+  if(notes&&notes.length) h+=`<div class="mr-sec"><b>Fixed so the file could be read</b><ul>${li(notes,n=>t2esc(n))}</ul></div>`;
+  if(m){
+    if(m.fixed.length) h+=`<div class="mr-sec"><b>Updated to the current setting names</b><ul>${li(m.fixed,k)}</ul></div>`;
+    if(m.removed.length) h+=`<div class="mr-sec"><b>Removed: no script reads these any more</b><ul>${li(m.removed,k)}</ul></div>`;
+    if(m.manual.length) h+=`<div class="mr-sec warn"><b>Needs you: these can't be converted automatically</b><ul>${li(m.manual,k)}</ul></div>`;
+    if(m.unknown.length) h+=`<div class="mr-sec warn"><b>Not a setting any script reads</b> <span class="hint">(kept as is — check the spelling; ignore this for YAML anchors or your own scripts' settings)</span><ul>${li(m.unknown,u=>`<code>${t2esc(u.key)}</code>`+(u.suggest.length?` — did you mean ${u.suggest.map(s=>`<code>${t2esc(s)}</code>`).join(' or ')}?`:''))}</ul></div>`;
+    if(!m.fixed.length&&!m.removed.length&&!m.manual.length&&!m.unknown.length) h+=`<div class="mr-sec">No outdated settings found.</div>`;
+  }
+  el.innerHTML=h; el.style.display='block';
+}
 // Reads an existing profile: known fields are filled in; every other key is
 // kept as it is and written back unchanged.
 const IMPORT_FIELDS={hometown:'hometown',fang_cove_override_town:'fangCoveOverrideTown',safe_room:'safeRoom',hand_armor:'handArmor',footwear:'footwear',worn_instrument:'wornInstrument',
@@ -4181,9 +4370,14 @@ const IMPORT_FIELDS={hometown:'hometown',fang_cove_override_town:'fangCoveOverri
   sell_loot_town:'sellLootTown',saferoom_health_threshold:'saferoomHealthThreshold',safe_room_empath:'safeRoomEmpath',safe_room_id:'safeRoomId',dedicated_camb_use:'dedicatedCamb'};
 function importProfile(text){
   if(text===undefined){ const ta=document.getElementById('importYaml'); text=ta?ta.value:''; }
-  let doc;
-  try{ doc=yload(text); }catch(e){ showErrorBox('Could not read that YAML',e.message.split('\n')[0]); return false; }
-  if(!doc||typeof doc!=='object'||Array.isArray(doc)){ showErrorBox('Could not read that YAML','Paste a whole character YAML file (key: value lines).'); return false; }
+  let doc, read;
+  try{ read=readProfileText(text); doc=read.doc; }catch(e){ renderMigrationReport(null); showErrorBox('Could not read that YAML',e.message.split('\n')[0]+(e.mark&&e.mark.snippet?'\n\n'+e.mark.snippet:'')); return false; }
+  if(!doc||typeof doc!=='object'||Array.isArray(doc)){ renderMigrationReport(null); showErrorBox('Could not read that YAML','Paste a whole character YAML file (key: value lines).'); return false; }
+  // Update outdated settings first (unless turned off), so the form and the
+  // "kept as is" copy below both work from the updated profile.
+  const mg=document.getElementById('migrateOnImport'), mig=(!mg||mg.checked)?migrateProfile(doc):null;
+  if(mig) doc=mig.doc;
+  renderMigrationReport(mig,read.notes);
   const used=new Set();
   const guildGuess=doc.guild||null;
   Object.entries(IMPORT_FIELDS).forEach(([k,id])=>{ if(!(k in doc)||doc[k]==null||typeof doc[k]==='object') return; const el=document.getElementById(id); if(!el) return; const val=String(doc[k]); if(el.tagName==='SELECT'&&![...el.options].some(o=>o.value===val)){ const o=document.createElement('option'); o.value=o.textContent=val; el.appendChild(o); } el.value=val; used.add(k); });
@@ -4750,7 +4944,8 @@ function startTool(){
     dd.style.display='';
   }
   function enhanceSelect(sel){
-    if(sel.dataset.csEnhanced) return;
+    // a list redrawn before the observer runs leaves detached selects behind
+    if(sel.dataset.csEnhanced||!sel.parentNode) return;
     sel.dataset.csEnhanced='1';
     const wrap=document.createElement('div'); wrap.className='cs-wrap';
     const styleAttr=sel.getAttribute('style');

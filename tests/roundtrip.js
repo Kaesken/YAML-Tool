@@ -10,7 +10,8 @@ const canon=x=>Array.isArray(x)?x.map(canon):(x&&typeof x==='object')?Object.fro
   for(const f of files){
     const text=fs.readFileSync(f,'utf8'); const o=psych(text); if(!o.ok||!o.data){ console.log('skip',path.basename(f)); continue; }
     const dom=load(); await tick(300); const w=dom.window; w.confirm=()=>true;
-    if(o.data.guild){} 
+    // lossless mode: this test checks import changes nothing
+    w.document.getElementById('migrateOnImport').checked=false;
     w.importProfile(text); await tick(150);
     const y=w.buildYAML(); const p=psych(y);
     if(!p.ok){ console.log('PSYCH FAIL',path.basename(f),p.error); bad++; continue; }

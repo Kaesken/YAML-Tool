@@ -1,3 +1,17 @@
+# Updating old profiles
+
+"Start from your existing YAML" now brings an outdated profile up to date (the **Update outdated settings** box, on by default; untick it to import without changes as before). Every rule was checked against the dr-scripts / lich-5 code that reads the setting: validate.lic's deprecation checks and RETIRED_KEYS, and the scripts' own runtime warnings.
+
+- **Converted:** use_barb_combos → use_analyze_combos; knitting_tools → outfitting_tools; tailoring_belt → outfitting_belt; prehunt_buffs (room) → prehunt_buffing_room; safety_exit_on_bleeding: true → stop_hunting_if_bleeding + safety_exit_when_stunned; theurgy_prayer_mat_room {id: N} → N; always/never_pick_blind → pick: pick_quick_threshold 16/0 (pick_blind also gets 16 and is kept for ulfhara); component_container → pick: component_container; picking_lockbox → training_box_list; plantheal's flat settings → plantheal_settings; gear `worn` → `is_worn`; Mechanical Lore dropped from crossing_training. A setting already written the new way is never overwritten, and a new pick: hash starts from base.yaml's (Lich replaces whole hashes).
+- **Removed (no script reads them):** is_empath, train_appraisal_with_pouches/gear, predict_event, have_divination_bones, have_training_box, safety_untendable_threshold, astral_plane_training: train_in_ap, thanatology: train_first_aid.
+- **Listed for the user, not changed:** picking_box_storage, check_discern_timer (now in hours), lockpick_buffs and astrology_buffs: spells (now waggle sets), use_barrage_attacks, crossing_training_sorcery as text.
+- **Not touched:** gear is_leather (validate calls it deprecated, but Lich's equipmanager still reads it), legacy stack-scrolls keys (base.yaml and inventory-manager still use scroll_stackers).
+- **Unknown settings:** top-level keys no script reads are listed with a spelling suggestion, using validate.lic's rules and known-key list (base.yaml + base-empty.yaml + every settings reference in dr-scripts and lich-5, from `tests/gen/scan_known_keys.rb`). They are kept.
+- **Files that won't load:** tabs used for indentation, curly quotes and non-breaking spaces are repaired and reported; anything else shows the parser's error with the offending line.
+- Fixed a page error when a list holding a dropdown was redrawn before the searchable picker attached to it.
+
+Checked by `tests/migrate.js` (each rule, precedence, repairs, lossless mode, and all 208 loadable sample profiles: every one loads after updating, 64 had outdated settings, and nothing outside the migrated settings changed). checks.js 50/50, scenarios.js all guilds (updated for the removed "Add any base.yaml setting" box), roundtrip.js unchanged in lossless mode.
+
 # YAML Tool — fixes for the audit (ec12f3d)
 
 Files: `YAMLTool.html` and `index.html` (identical), `lich-yaml-settings.html`, and a new `_headers` (CSP for Cloudflare).

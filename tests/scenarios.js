@@ -29,9 +29,8 @@ const GUILDS=['Barbarian','Bard','Cleric','Empath','Moon Mage','Necromancer','Pa
       setv(w,'taAbility','Perc'); setv(w,'taSecs','120'); w.addTrainingAbility();
       w.toggleCraft('forging'); w.toggleCraft('engineering'); const cs=S.crafting.engineering; cs.useBelt=true; cs.beltName='tool belt'; cs.beltItems.push('carving knife'); w.setCraftExtra('engineering','carving_tools','rasp\nriffler');
       setv(w,'forceCraftingTown','Crossing'); setv(w,'workorderDiff','hard');
-      setv(w,'anyKeyInput','safety_escape_health_threshold'); w.addExtraSetting(); w.setExtraSetting('safety_escape_health_threshold','60');
       setv(w,'includeInput','shared'); w.addInclude(); setv(w,'unionKeyInput','loot_additions'); w.addUnionKey();
-      setv(w,'extraYaml','my_custom: [1, 2]\nalmanac_no_use_rooms:\n  - !ruby/regexp /Foo/i');
+      setv(w,'extraYaml','safety_escape_health_threshold: 60\nmy_custom: [1, 2]\nalmanac_no_use_rooms:\n  - !ruby/regexp /Foo/i');
       if(w.eval('MAGIC_GUILDS').includes(g)){
         const sp=w.getGuildSpells(g).filter(s=>!s.ritual).slice(0,4); sp.forEach(s=>w.toggleSpellSelect(s));
         const C=S.configuredSpells; C[0].trainSlots=['Augmentation']; C[0].useCambrinth=true; C[0].cambrinthAmounts='5,5 | 10'; C[0].mana='5';
@@ -55,7 +54,7 @@ const GUILDS=['Barbarian','Bard','Cleric','Empath','Moon Mage','Necromancer','Pa
       if(d.hunting_info.length!==2) throw new Error('hunts '+d.hunting_info.length);
       if(!String(d.almanac_no_use_rooms[0]).includes('Foo')) throw new Error('regexp');
       if(w.eval('MAGIC_GUILDS').includes(g)&&!d.training_spells&&!d.crossing_training_sorcery) throw new Error('no training spells');
-      if(dom.errors.length) throw new Error('page errors: '+dom.errors.slice(0,2).join(' | ').slice(0,400));
+      if(dom.errors.length) throw new Error('page errors: '+dom.errors.slice(0,2).join(' | ').slice(0,process.env.LONG?4000:400));
       if(process.env.SHOW===g){ console.log(y); console.log(JSON.stringify(res)); }
       console.log('ok',g,Object.keys(d).length,'keys; errors',res.errors.map(e=>e.t).join('/')||'-','warnings',res.warnings.length);
     }catch(e){ fails++; console.log('FAIL',g,e.message.slice(0,500)); }
