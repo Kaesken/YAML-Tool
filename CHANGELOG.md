@@ -1,3 +1,10 @@
+# Skinning output cleanup
+
+- `dissect_priority:` is written as an empty field instead of `null`.
+- `dissect_retry_once` is left out when it's false.
+- `dissect_for_thanatology` is only written for Necromancers who turn it on.
+- `arrange_types` is only written when the player has their own list, not base.yaml's.
+
 # Updating old profiles
 
 Deprecated settings are removed completely. "Start from your existing YAML" converts an old profile, and the generated file never contains a deprecated setting from any source (import, Extra YAML, a settings group): the same conversion runs on every build, and anything it changes from Extra YAML is listed as a warning on the Generate step. Every rule was checked against the dr-scripts / lich-5 code: validate.lic's deprecation checks and RETIRED_KEYS, base.yaml's "Deprecated" notes, and the scripts' own runtime warnings.

@@ -1104,6 +1104,8 @@ function toYaml(obj){
   out=out.replace(/zzQUOTED(\d+)zz/g,(m,i)=>"'"+held[+i].replace(/'/g,"''")+"'");
   out=out.replace(/zzRUBYRX(\d+)zz/g,(m,i)=>'!ruby/regexp '+rx[+i]);
   out=out.replace(/^(\s*(?:- )*)'(:[A-Za-z_]\w*)':/gm,'$1$2:');
+  // written as an empty field, the way base.yaml has it
+  out=out.replace(/^(\s*dissect_priority:) null$/gm,'$1');
   return out;
 }
 
@@ -1201,6 +1203,17 @@ function gearEntry(g,isWeapon){
   return e;
 }
 function gearLabelOf(g){ return ((g.adj?g.adj+' ':'')+g.noun).trim(); }
+
+// Leaves out skinning sub-keys the player didn't ask for: dissect_retry_once
+// when off, dissect_for_thanatology when off or for another guild, and
+// base.yaml's own arrange_types list. A list the player changed is kept.
+function cleanSkinning(skinning,guild){
+  const o=Object.assign({},skinning);
+  if(o.dissect_retry_once===false) delete o.dissect_retry_once;
+  if(o.dissect_for_thanatology===false||(guild&&guild!=='Necromancer')) delete o.dissect_for_thanatology;
+  if('arrange_types' in o&&deepEq(o.arrange_types,(baseVal('skinning')||{}).arrange_types)) delete o.arrange_types;
+  return o;
+}
 
 function buildDoc(){
   const D={sections:[],all:{},owner:{}};
@@ -1330,7 +1343,7 @@ function buildDoc(){
   put('dump_item_count',numVal(v('dumpItemCount')));
   putD('avoid_athletics_in_justice',tog('avoidAthleticsInJustice'));
   const skin={};
-  Object.entries(SKIN_TOGGLES).forEach(([t,k])=>{ if(TOUCHED.has(t)) skin[k]=tog(t); });
+  Object.entries(SKIN_TOGGLES).forEach(([t,k])=>{ if(TOUCHED.has(t)&&(t!=='skinDissectThan'||guild==='Necromancer')) skin[k]=tog(t); });
   const ac=numVal(v('skinArrangeCount')); if(ac!==undefined) skin.arrange_count=ac;
   const dp=v('skinDissectPriority'); if(dp) skin.dissect_priority=(dp==='Cycle')?null:dp;
   putHash('skinning',skin);
@@ -1524,6 +1537,7 @@ function buildDoc(){
   Object.keys(mig.doc).forEach(k=>{ if(k in D.all&&deepEq(D.all[k],mig.doc[k])) return;
     let s=D.sections.find(x=>x.title===D.owner[k]); if(!s){ sec('Updated from deprecated settings'); s=cur; }
     s.data[k]=mig.doc[k]; D.all[k]=mig.doc[k]; D.owner[k]=s.title; });
+  if(isHash(D.all.skinning)){ const sk=cleanSkinning(D.all.skinning,guild); const s=D.sections.find(x=>x.title===D.owner.skinning); if(s) s.data.skinning=sk; D.all.skinning=sk; }
   D.deprecated=[...mig.fixed,...mig.removed,...mig.manual];
   D.sections=D.sections.filter(s=>Object.keys(s.data).length);
   return D;

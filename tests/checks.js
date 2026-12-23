@@ -45,7 +45,20 @@ check('basics-9/docs-12', 'stop_pick_on_mindlock keeps base true', async () => {
 check('basics-27', 'no bare pick: hash', async () => { const w = (await fresh()).window; tog(w, 'hasBoxes', true); const { d } = out(w); return !('pick' in d) || d.pick !== null || 'pick: nil'; });
 check('basics-16', 'fill_pouch_with_box not forced', async () => { const w = (await fresh()).window; tog(w, 'hasBoxes', true); const { d } = out(w); return !('fill_pouch_with_box' in d) || 'emitted'; });
 check('basics-10', 'bescort fare does not force bescort_hide false', async () => { const w = (await fresh()).window; tog(w, 'bescortFare', true); const { d } = out(w); return d.bescort_hide !== false || 'false'; });
-check('basics-4/completeness-5', 'skinning keeps base arrange_types', async () => { const w = (await fresh()).window; tog(w, 'skinTieBundle', true); const { d } = out(w); return (d.skinning && d.skinning.arrange_types && d.skinning.skin !== false) || JSON.stringify(d.skinning); });
+check('basics-4/completeness-5', 'skinning keeps base values, without the fields nobody asked for', async () => {
+  const w = (await fresh()).window; const g = w.document.getElementById('guild');
+  const guild = x => { g.value = x; g.dispatchEvent(new w.Event('change')); };
+  guild('Empath'); tog(w, 'skinTieBundle', true); tog(w, 'skinDissectThan', true);
+  let y = w.buildYAML(); let s = out(w).d.skinning;
+  if (!/^  dissect_priority:$/m.test(y)) return 'dissect_priority not empty';
+  if (!s || s.skin !== true || s.tie_bundle !== true) return JSON.stringify(s);
+  for (const k of ['dissect_retry_once', 'dissect_for_thanatology', 'arrange_types']) if (k in s) return 'Empath has ' + k;
+  guild('Necromancer'); if (out(w).d.skinning.dissect_for_thanatology !== true) return 'Necromancer lost dissect_for_thanatology';
+  tog(w, 'skinDissectThan', false); if ('dissect_for_thanatology' in out(w).d.skinning) return 'Necromancer has it when off';
+  w.document.getElementById('extraYaml').value = 'skinning:\n  skin: true\n  dissect_retry_once: true\n  arrange_types:\n    ape: bone\n';
+  s = out(w).d.skinning;
+  return (s.arrange_types && s.arrange_types.ape === 'bone' && s.dissect_retry_once === true) || JSON.stringify(s);
+});
 check('basics-12/yamlsyntax-9', 'blank burgle room is not 1188', async () => { const w = (await fresh()).window; tog(w, 'hasBurgle', true); const { d } = out(w); return !(d.burgle_settings && d.burgle_settings.room === 1188) || '1188'; });
 check('yamlsyntax-12', 'no null fang_cove_override_town', async () => { const w = (await fresh()).window; setv(w, 'hometown', 'Fang Cove'); const { d } = out(w); return !('fang_cove_override_town' in d) || d.fang_cove_override_town !== null || 'null'; });
 check('crafting-1/yamlsyntax-4', 'enabled craft without tools keeps base tool list', async () => { const w = (await fresh()).window; w.toggleCraft('forging'); const { p, d } = out(w); if (!p.ok) return p.error; return !('forging_tools' in d) || !(d.forging_tools || []).includes(null) || JSON.stringify(d.forging_tools); });
