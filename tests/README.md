@@ -2,7 +2,7 @@
 
 Run from this folder after `npm install` (needs Node 18+ and Ruby for the Psych checks):
 
-- `node checks.js ../YAMLTool.html` — the 50 audit checks (all fail on ec12f3d, all pass now)
+- `node checks.js ../YAMLTool.html` — the audit checks, plus checks for later changes
 - `node scenarios.js ../YAMLTool.html` — drives the form for every guild
 - `node migrate.js` — deprecated settings removed on import and from every output: each rule, plus all sample profiles (needs dr-scripts next to YAML-Tool)
 - `node roundtrip.js` — imports every dr-scripts sample profile and compares with its deprecated settings converted (needs a dr-scripts clone next to the YAML-Tool folder; checks.js uses it for the live-data checks too)

@@ -1,3 +1,7 @@
+# Room settings grouped
+
+- Every setting ending in `_room` is written in Basic Setup, right under `safe_room`, including imported ones and Extra YAML.
+
 # Skinning output cleanup
 
 - `dissect_priority:` is written as an empty field instead of `null`.

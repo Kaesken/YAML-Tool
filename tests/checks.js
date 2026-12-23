@@ -101,6 +101,18 @@ check('basics-25', 'hometown list has Ain Ghazal', async () => { const w = (awai
 check('data-10/basics-19', 'Everild selectable', async () => { const w = (await fresh()).window; return [...w.document.getElementById('favorGod').options].some(o => o.value === 'Everild') || 'missing'; });
 check('completeness-1', 'raw extra YAML and include supported', async () => { const w = (await fresh()).window; return (typeof w.importProfile === 'function' && !!w.document.getElementById('extraYaml')) || 'missing'; });
 check('completeness-18', 'worn_trashcan producible', async () => { const w = (await fresh()).window; return !!w.document.getElementById('wornTrashcan') || 'missing'; });
+check('rooms-1', 'every _room setting sits under safe_room in Basic Setup', async () => {
+  const w = (await fresh()).window;
+  w.importProfile('engineering_room: 1\noutfitting_room: 2\nhometown: Shard\nsafe_room: 3\nstop_hunting_if_bleeding: true\nprehunt_buffing_room: 4\n');
+  w.document.getElementById('extraYaml').value = 'alchemy_room: 5\n';
+  const { y, d } = out(w);
+  const basic = y.split('  Basic Setup  |')[1].split('#---')[0];
+  const keys = [...basic.matchAll(/^(\w+):/gm)].map(m => m[1]);
+  if (keys.slice(0, 2).join() !== 'hometown,safe_room') return keys.join();
+  if (keys.slice(2, 6).sort().join() !== 'alchemy_room,engineering_room,outfitting_room,prehunt_buffing_room') return keys.join();
+  if ((y.match(/^\w+_room:/gm) || []).length !== 5) return 'duplicated or missing';
+  return (d.engineering_room === 1 && d.alchemy_room === 5 && d.safe_room === 3) || JSON.stringify(d);
+});
 
 (async () => {
   let pass = 0, fail = 0; const res = [];

@@ -1215,6 +1215,23 @@ function cleanSkinning(skinning,guild){
   return o;
 }
 
+// Every setting ending in _room goes in Basic Setup, right under safe_room,
+// wherever it came from (form, import, any-setting editor, Extra YAML).
+function groupRoomSettings(D){
+  const basic=D.sections.find(s=>s.title==='Basic Setup');
+  const rooms={};
+  D.sections.forEach(s=>Object.keys(s.data).forEach(k=>{
+    if(!/_room$/.test(k)) return;
+    rooms[k]=s.data[k]; delete s.data[k]; D.owner[k]=basic.title;
+  }));
+  const top=['hometown','fang_cove_override_town'], o={};
+  top.forEach(k=>{ if(k in basic.data) o[k]=basic.data[k]; });
+  if('safe_room' in rooms) o.safe_room=rooms.safe_room;
+  Object.assign(o,rooms);
+  Object.keys(basic.data).forEach(k=>{ if(!(k in o)) o[k]=basic.data[k]; });
+  basic.data=o;
+}
+
 function buildDoc(){
   const D={sections:[],all:{},owner:{}};
   let cur=null;
@@ -1539,6 +1556,7 @@ function buildDoc(){
     s.data[k]=mig.doc[k]; D.all[k]=mig.doc[k]; D.owner[k]=s.title; });
   if(isHash(D.all.skinning)){ const sk=cleanSkinning(D.all.skinning,guild); const s=D.sections.find(x=>x.title===D.owner.skinning); if(s) s.data.skinning=sk; D.all.skinning=sk; }
   D.deprecated=[...mig.fixed,...mig.removed,...mig.manual];
+  groupRoomSettings(D);
   D.sections=D.sections.filter(s=>Object.keys(s.data).length);
   return D;
 }
