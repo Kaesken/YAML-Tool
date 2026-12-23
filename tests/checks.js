@@ -113,6 +113,35 @@ check('rooms-1', 'every _room setting sits under safe_room in Basic Setup', asyn
   if ((y.match(/^\w+_room:/gm) || []).length !== 5) return 'duplicated or missing';
   return (d.engineering_room === 1 && d.alchemy_room === 5 && d.safe_room === 3) || JSON.stringify(d);
 });
+check('empty-1', 'no null in the file; pick leaves out empty, off and Thief-only settings', async () => {
+  const w = (await fresh()).window; const S = w.eval('S');
+  guild(w, 'Empath'); tog(w, 'hasBoxes', true); tog(w, 'harvestTraps', true); S.boxSources.push('silk haversack'); S.trapBlacklist.push('teleport');
+  w.document.getElementById('extraYaml').value = 'restock:\n  arrow:\nburgle_settings:\n  room: 5\n  item_whitelist:\n';
+  let { y, d } = out(w);
+  if (/\bnull\b/.test(y)) return 'null in file';
+  const want = ['disarm_careful_threshold', 'disarm_normal_threshold', 'disarm_quick_threshold', 'disarm_too_hard_threshold', 'pick_careful_threshold', 'pick_normal_threshold', 'pick_quick_threshold', 'picking_box_sources', 'trap_blacklist'];
+  if (Object.keys(d.pick).sort().join() !== want.join()) return Object.keys(d.pick).join();
+  if (d.pick.disarm_quick_threshold !== 0) return 'lost 0';
+  if (!('arrow' in d.restock) || 'item_whitelist' in d.burgle_settings) return JSON.stringify([d.restock, d.burgle_settings]);
+  if (w.document.getElementById('harvest-traps-row').style.display !== 'none') return 'harvest shown to Empath';
+  guild(w, 'Thief'); if (w.document.getElementById('harvest-traps-row').style.display === 'none') return 'harvest hidden from Thief';
+  tog(w, 'harvestTraps', true); d = out(w).d;
+  return d.pick.harvest_traps === true || 'Thief lost harvest_traps';
+});
+check('spells-slots', 'spell editor only offers slots the spell can train and ticked waggle sets', async () => {
+  const w = (await fresh()).window; const S = w.eval('S'); guild(w, 'Empath');
+  const sp = n => w.eval('SPELL_DB').find(s => s.name === n);
+  const chips = () => [...w.document.querySelectorAll('#spell-configs .spell-body .spell-chip')].map(c => c.textContent).filter(t => !/_spells$/.test(t)).join();
+  w.toggleSpellSelect(sp('Refresh')); w.toggleExpandSpell(0);
+  if (chips() !== 'Augmentation,Augmentation') return chips();
+  S.selectedWaggles.add('default'); w.renderSpellConfigs();
+  if (chips() !== 'Augmentation,Augmentation,default') return chips();
+  S.configuredSpells[0].trainSlots = ['Utility']; w.renderSpellConfigs();
+  if (chips() !== 'Augmentation,Utility,Augmentation,default') return chips();
+  const foreign = w.eval('SPELL_DB').find(s => s.guild === 'Cleric' && s.skill === 'Warding');
+  w.toggleSpellSelect(foreign); S.expandedSpell = 1; w.renderSpellConfigs();
+  return chips() === 'Warding,Sorcery,Warding,default' || chips();
+});
 
 (async () => {
   let pass = 0, fail = 0; const res = [];

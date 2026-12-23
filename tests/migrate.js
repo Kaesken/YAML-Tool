@@ -76,7 +76,7 @@ my_own_script_setting: 5
   { const n=await run('hometown: Crossing\nalways_pick_blind: true\npick_blind: true\ncomponent_container: thigh bag\n');
     ok(n.p.ok&&!('pick' in n.p.data)&&!('always_pick_blind' in n.p.data)&&!('pick_blind' in n.p.data)&&!('component_container' in n.p.data)&&/doesn.t pick boxes/.test(n.report),'not picking boxes: deprecated picking settings removed, no pick: block written');
     const t=await run('hometown: Crossing\nsell_loot_traps: true\ncomponent_container: thigh bag\n');
-    ok(t.p.ok&&t.p.data.pick&&t.p.data.pick.component_container==='thigh bag'&&Object.keys(base.pick).every(k=>k in t.p.data.pick),'sell_loot_traps still gets component_container under a full pick: (Lich replaces whole hashes)'); }
+    ok(t.p.ok&&t.p.data.pick&&t.p.data.pick.component_container==='thigh bag'&&Object.keys(base.pick).every(k=>base.pick[k]===null||base.pick[k]===false||k in t.p.data.pick),'sell_loot_traps still gets component_container under a full pick: (Lich replaces whole hashes)'); }
   ok(!('picking_box_storage' in D)&&/picking_box_storage.*too_hard_container/.test(a.report),'picking_box_storage removed and flagged with its replacement');
   ok(JSON.stringify(L.training_box_list)==='["cabinet"]'&&D.picking_lockbox==='cabinet','picking_lockbox added to training_box_list and kept (lockbox/trade read it)');
   ok(L.plantheal_settings&&L.plantheal_settings.hug_count===5&&L.plantheal_settings.healing_room===851,'plantheal flat settings → plantheal_settings');
@@ -120,13 +120,14 @@ my_own_script_setting: 5
   const dir=path.join(__dirname,'../../dr-scripts/profiles/Samples');
   const files=fs.readdirSync(dir,{recursive:true}).filter(x=>/\.yaml$/.test(x)).map(x=>path.join(dir,x));
   const touched=new Set(['pick_blind','astrology_buffs','lockpick_buffs','use_barrage_attacks','crossing_training_sorcery','keep_scrolls','discard_scrolls','trash_excess_scrolls','stack_scrolls','use_barb_combos','use_analyze_combos','knitting_tools','outfitting_tools','tailoring_belt','outfitting_belt','prehunt_buffs','prehunt_buffing_room','safety_exit_on_bleeding','stop_hunting_if_bleeding','safety_exit_when_stunned','theurgy_prayer_mat_room','always_pick_blind','never_pick_blind','pick','picking_box_storage','component_container','picking_lockbox','training_box_list','plantheal_settings','gear','crossing_training','astral_plane_training','thanatology','is_empath','train_appraisal_with_pouches','train_appraisal_with_gear','predict_event','have_divination_bones','have_training_box','safety_untendable_threshold','check_discern_timer','plant_total_touch_count','plant_custom_room','plant_drop_room','plant_healing_room','plant_prep_room','plant_heal_past_ML','plant_empathy_threshold','ritual_ev_mana','ritual_ev_extra_wait','ritual_focus_container']);
-  const canon=x=>Array.isArray(x)?x.map(canon):(x&&typeof x==='object')?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;
+  // empty values, and pick settings that are off, are left out of the file
+const canon=(x,p)=>Array.isArray(x)?x.map(y=>canon(y)):(x&&typeof x==='object')?Object.fromEntries(Object.keys(x).sort().filter(k=>x[k]!==null&&!(p==='pick'&&x[k]===false&&k!=='use_glance')).map(k=>[k,canon(x[k],k)])):x;
   let bad=0,changed=0,n=0;
   for(const file of files){
     const text=fs.readFileSync(file,'utf8'); const o=psych(text); if(!o.ok||!o.data) continue; n++;
     const g=await run(text); if(!g.p.ok||g.dom.errors.length){ bad++; console.log('  FAIL',path.basename(file),g.p.error||g.dom.errors[0]); continue; }
     const A=Object.assign({},base,o.data);
-    const diffs=[...new Set([...Object.keys(A),...Object.keys(g.L)])].filter(k=>JSON.stringify(canon(A[k]??null))!==JSON.stringify(canon(g.L[k]??null)));
+    const diffs=[...new Set([...Object.keys(A),...Object.keys(g.L)])].filter(k=>JSON.stringify(canon(A[k]??null,k))!==JSON.stringify(canon(g.L[k]??null,k)));
     // Quillith merges an empty anchor (<< : &name), read as an empty map; roundtrip.js skips it too
     const stray=path.basename(file)==='Quillith-setup.yaml'?[]:diffs.filter(k=>!touched.has(k)); if(stray.length){ bad++; console.log('  UNEXPECTED',path.basename(file),stray.join(', ')); }
     if(diffs.length) changed++;

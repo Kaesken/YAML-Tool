@@ -404,7 +404,7 @@ select option{background:var(--bg3)}
         </div>
       </div>
       <div class="g3"><div><label class="lbl">Use lockpick ring<button type="button" class="info-ic" data-fi="useLockpickRing">i</button></label><div class="toggle-wrap" onclick="togA('useLockpickRing')"><div class="toggle-track" id="tr-useLockpickRing"><div class="toggle-thumb"></div></div><span class="toggle-label" id="lbl-useLockpickRing">No</span></div></div><div><label class="lbl">Lockpick container<button type="button" class="info-ic" data-fi="lockpickContainer">i</button></label><input type="text" id="lockpickContainer" placeholder="lockpick ring" oninput="updateCurrentPreview()"></div><div><label class="lbl">Fill gem pouch from boxes<button type="button" class="info-ic" data-fi="fillPouchWithBox">i</button></label><div class="toggle-wrap" onclick="togA('fillPouchWithBox')"><div class="toggle-track" id="tr-fillPouchWithBox"><div class="toggle-thumb"></div></div><span class="toggle-label" id="lbl-fillPouchWithBox">No</span></div></div></div>
-      <div class="g2"><div><label class="lbl">Harvest traps <span class="hint">pick.harvest_traps</span><button type="button" class="info-ic" data-fi="harvestTraps">i</button></label><div class="toggle-wrap" onclick="togA('harvestTraps')"><div class="toggle-track" id="tr-harvestTraps"><div class="toggle-thumb"></div></div><span class="toggle-label" id="lbl-harvestTraps">No</span></div></div><div id="component-container-row"><label class="lbl">Component container<button type="button" class="info-ic" data-fi="componentContainer">i</button></label><select id="componentContainer" onchange="updateCurrentPreview()"><option value="">— choose container —</option></select></div></div>
+      <div class="g2" id="harvest-traps-row"><div><label class="lbl">Harvest traps <span class="hint">Thieves — pick.harvest_traps</span><button type="button" class="info-ic" data-fi="harvestTraps">i</button></label><div class="toggle-wrap" onclick="togA('harvestTraps')"><div class="toggle-track" id="tr-harvestTraps"><div class="toggle-thumb"></div></div><span class="toggle-label" id="lbl-harvestTraps">No</span></div></div><div id="component-container-row"><label class="lbl">Component container<button type="button" class="info-ic" data-fi="componentContainer">i</button></label><select id="componentContainer" onchange="updateCurrentPreview()"><option value="">— choose container —</option></select></div></div>
       <div style="margin-bottom:5px"><label class="lbl">Trap blacklist <span class="hint">traps pick won't disarm</span><button type="button" class="info-ic" data-fi="trapBlacklist">i</button></label></div>
       <div id="trap-btns"></div>
     </div>
@@ -1091,6 +1091,7 @@ function yload(text){ return jsyaml.load(String(text==null?'':text).replace(/^(\
 function toYaml(obj){
   const held=[], rx=[];
   const walk=x=>{
+    if(x===null||x===undefined) return 'zzEMPTYzz';
     if(x&&typeof x==='object'&&!Array.isArray(x)&&x.__rubyRegexp){ rx.push(x.__rubyRegexp); return `zzRUBYRX${rx.length-1}zz`; }
     if(typeof x==='string'){
       if(x.includes('_')&&YAML11_EXTRA.test(x)){ held.push(x); return `zzQUOTED${held.length-1}zz`; }
@@ -1104,8 +1105,8 @@ function toYaml(obj){
   out=out.replace(/zzQUOTED(\d+)zz/g,(m,i)=>"'"+held[+i].replace(/'/g,"''")+"'");
   out=out.replace(/zzRUBYRX(\d+)zz/g,(m,i)=>'!ruby/regexp '+rx[+i]);
   out=out.replace(/^(\s*(?:- )*)'(:[A-Za-z_]\w*)':/gm,'$1$2:');
-  // written as an empty field, the way base.yaml has it
-  out=out.replace(/^(\s*dissect_priority:) null$/gm,'$1');
+  // empty fields are written empty, the way base.yaml has them, never "null"
+  out=out.replace(/([:-]) zzEMPTYzz$/gm,'$1').replace(/^zzEMPTYzz$/gm,'').replace(/zzEMPTYzz/g,'null');
   return out;
 }
 
@@ -1204,6 +1205,32 @@ function gearEntry(g,isWeapon){
 }
 function gearLabelOf(g){ return ((g.adj?g.adj+' ':'')+g.noun).trim(); }
 
+// Leaves out settings with no value, so the scripts use their defaults. Kept:
+// names listed with no value of their own (spell and weapon names, restock
+// items, gear sets), and dissect_priority, which is written as an empty field.
+function dropEmpty(x,parent){
+  if(Array.isArray(x)) return x.map(y=>y===null?y:dropEmpty(y));
+  if(!x||typeof x!=='object'||x.__rubyRegexp) return x;
+  const o={};
+  Object.keys(x).forEach(k=>{
+    if(x[k]===null&&!['restock','gear_sets'].includes(parent)&&k!=='dissect_priority'&&/^:?[a-z][a-z0-9_]*$/.test(k)) return;
+    o[k]=dropEmpty(x[k],k);
+  });
+  return o;
+}
+// pick: settings that are off are left out (pick.lic treats a missing one as
+// off). use_glance, harvest_traps and component_container are Thief only.
+// component_container also stays with sell_loot_traps on: sell-loot won't run
+// without it. use_glance: false is kept for Thieves, because it is on when missing.
+function cleanPick(pick,guild,sellsTraps){
+  const o={};
+  Object.keys(pick).forEach(k=>{
+    if(guild&&guild!=='Thief'&&(['use_glance','harvest_traps'].includes(k)||(k==='component_container'&&!sellsTraps))) return;
+    if(pick[k]===false&&k!=='use_glance') return;
+    o[k]=pick[k];
+  });
+  return o;
+}
 // Leaves out skinning sub-keys the player didn't ask for: dissect_retry_once
 // when off, dissect_for_thanatology when off or for another guild, and
 // base.yaml's own arrange_types list. A list the player changed is kept.
@@ -1474,8 +1501,8 @@ function buildDoc(){
     const pick={};
     if(S.boxSources.length) pick.picking_box_sources=S.boxSources.slice();
     if(S.trapBlacklist.length) pick.trap_blacklist=S.trapBlacklist.slice();
-    if(TOUCHED.has('harvestTraps')) pick.harvest_traps=!!T.harvestTraps;
-    if(T.harvestTraps&&v('componentContainer')) pick.component_container=v('componentContainer');
+    if(guild==='Thief'&&TOUCHED.has('harvestTraps')) pick.harvest_traps=!!T.harvestTraps;
+    if(guild==='Thief'&&T.harvestTraps&&v('componentContainer')) pick.component_container=v('componentContainer');
     putHash('pick',pick);
   }
 
@@ -1556,6 +1583,12 @@ function buildDoc(){
     s.data[k]=mig.doc[k]; D.all[k]=mig.doc[k]; D.owner[k]=s.title; });
   if(isHash(D.all.skinning)){ const sk=cleanSkinning(D.all.skinning,guild); const s=D.sections.find(x=>x.title===D.owner.skinning); if(s) s.data.skinning=sk; D.all.skinning=sk; }
   D.deprecated=[...mig.fixed,...mig.removed,...mig.manual];
+  D.sections.forEach(s=>Object.keys(s.data).forEach(k=>{
+    let x=dropEmpty(s.data[k],k);
+    if(k==='pick'&&isHash(x)) x=cleanPick(x,guild,D.all.sell_loot_traps===true);
+    if(isHash(s.data[k])&&isHash(x)&&Object.keys(s.data[k]).length&&!Object.keys(x).length){ delete s.data[k]; delete D.all[k]; delete D.owner[k]; return; }
+    s.data[k]=x; D.all[k]=x;
+  }));
   groupRoomSettings(D);
   D.sections=D.sections.filter(s=>Object.keys(s.data).length);
   return D;
@@ -2893,12 +2926,14 @@ function addCustomWaggleSet(){
   S.customWaggles.push(name);
   inp.value = '';
   renderCustomWaggleTags();
+  renderSpellConfigs();
   updateCurrentPreview();
 }
 
 function removeCustomWaggle(i){
   S.customWaggles.splice(i,1);
   renderCustomWaggleTags();
+  renderSpellConfigs();
   updateCurrentPreview();
 }
 
@@ -3839,6 +3874,15 @@ function mkKeyGroup(parent,title,keys){
 // training list goes to crossing_training_sorcery.
 const TRAIN_SLOTS=['Augmentation','Warding','Utility','Debilitation','Sorcery'];
 const COMBAT_TRAIN_SLOTS=['Augmentation','Warding','Utility','Debilitation','Targeted Magic'];
+// The slots of one list that a spell can train: its own skill, plus Sorcery
+// for a spell from another guild. A slot it already holds stays listed so it
+// can be turned off; a spell whose skill isn't known gets every slot.
+function slotsForSpell(sp,all,field){
+  const db=spellDbEntry(sp.name,sp.abbrev)||{}, skill=sp.skill||db.skill||'';
+  const known=TRAIN_SLOTS.includes(skill)||COMBAT_TRAIN_SLOTS.includes(skill);
+  const foreign=!db.guild||(db.guild!=='AP'&&db.guild!==v('guild'));
+  return all.filter(s=>(sp[field]||[]).includes(s)||(s==='Sorcery'?foreign:(!known||s===skill)));
+}
 function spellDbEntry(name,abbrev){
   const n=String(name||'').toLowerCase(), a=String(abbrev||'').toLowerCase();
   return (SPELL_DB||[]).find(s=>s.name.toLowerCase()===n)||(a?(SPELL_DB||[]).find(s=>(s.abbrev||'').toLowerCase()===a):null);
@@ -3912,10 +3956,14 @@ function renderSpellConfigs(){
   const div=document.getElementById('spell-configs'); if(!div) return;
   if(!S.configuredSpells.length){ div.innerHTML='<span style="font-size:13px;color:var(--text3);font-style:italic">Select spells above to configure them here.</span>'; return; }
   const guild=v('guild');
-  const sets=[...new Set([...PRESET_WAGGLE_SETS.filter(ws=>!ws.guilds||ws.guilds.includes(guild)).map(ws=>ws.name),...S.customWaggles])];
+  const sets=[...new Set(getAllWaggleSets())];
   const slotOwner=(field,slot)=>{ const o=S.configuredSpells.find(s=>(s[field]||[]).includes(slot)); return o?o.name:''; };
   div.innerHTML=S.configuredSpells.map((sp,idx)=>{
     const open=S.expandedSpell===idx;
+    const slotRow=(field,all,key,hint)=>{
+      const slots=slotsForSpell(sp,all,field); if(!slots.length) return '';
+      return `<div class="lbl">${key} <span class="hint">${hint}</span></div><div style="margin-bottom:8px">${slots.map(s=>{ const o=slotOwner(field,s); return spellChip(s+(o&&o!==sp.name?` (${o})`:''),(sp[field]||[]).includes(s),`takeSlot(${idx},'${field}','${s}')`,s==='Sorcery'?'written as crossing_training_sorcery':key+': '+s); }).join('')}</div>`;
+    };
     const places=[sp.inOffensive?'offensive':'',S.buffSpells.includes(sp.name)?'buff':'',...(sp.trainSlots||[]).map(s=>'train:'+s),...(sp.combatTrainSlots||[]).map(s=>'combat:'+s),...(sp.waggleSets||[])].filter(Boolean);
     let h=`<div class="spell-row"><div class="spell-row-head"><div class="spell-name">${sp.abbrev?`<span class="spell-abbr">${escHtml(sp.abbrev)}</span>`:''} ${escHtml(sp.name)} <span class="hint">${escHtml(places.join(', ')||'not placed yet — it is left out of the file')}</span></div>
       <div style="display:flex;gap:5px"><button class="btn small" onclick="toggleExpandSpell(${idx})">${open?'▲':'▼ edit'}</button><button class="btn small danger" onclick="removeConfigSpell(${idx})">×</button></div></div>`;
@@ -3940,10 +3988,8 @@ function renderSpellConfigs(){
           <div class="lbl">Place this spell in:</div>
           <div style="margin-bottom:8px">${spellChip('buff_spells',S.buffSpells.includes(sp.name),`toggleBuffSpell(${idx})`,'combat-trainer keeps it up while hunting')}${spellChip('offensive_spells',sp.inOffensive,`updSpBool(${idx},'inOffensive')`,'cast at enemies by combat-trainer')}</div>
           ${sp.inOffensive?`<div class="g2" style="margin-bottom:8px"><div><label class="lbl">Offensive skill</label><select onchange="updSp(${idx},'offSkill',this.value)">${['Targeted Magic','Debilitation'].map(s=>`<option${(sp.offSkill||sp.skill||'Targeted Magic')===s?' selected':''}>${s}</option>`).join('')}</select></div><div style="padding-top:22px">${spellTog(idx,'castOnlyToTrain','cast_only_to_train (stop once the skill is locked)',sp.castOnlyToTrain)}</div></div>`:''}
-          <div class="lbl">training_spells <span class="hint">cast by crossing-training and magic-training between hunts; one spell per slot</span></div>
-          <div style="margin-bottom:8px">${TRAIN_SLOTS.map(s=>{ const o=slotOwner('trainSlots',s); return spellChip(s+(o&&o!==sp.name?` (${o})`:''),(sp.trainSlots||[]).includes(s),`takeSlot(${idx},'trainSlots','${s}')`,s==='Sorcery'?'written as crossing_training_sorcery':'training_spells: '+s); }).join('')}</div>
-          <div class="lbl">combat_spell_training <span class="hint">cast by combat-trainer while hunting; one spell per slot</span></div>
-          <div style="margin-bottom:8px">${COMBAT_TRAIN_SLOTS.map(s=>{ const o=slotOwner('combatTrainSlots',s); return spellChip(s+(o&&o!==sp.name?` (${o})`:''),(sp.combatTrainSlots||[]).includes(s),`takeSlot(${idx},'combatTrainSlots','${s}')`,'combat_spell_training: '+s); }).join('')}</div>
+          ${slotRow('trainSlots',TRAIN_SLOTS,'training_spells','cast by crossing-training and magic-training between hunts; one spell per slot')}
+          ${slotRow('combatTrainSlots',COMBAT_TRAIN_SLOTS,'combat_spell_training','cast by combat-trainer while hunting; one spell per slot')}
           <div class="lbl">waggle_sets</div>
           <div>${sets.map(n=>spellChip(n,(sp.waggleSets||[]).includes(n),`toggleSpellWaggle(${idx},'${escHtml(n).replace(/'/g,"\\'")}')`,'')).join('')||'<span class="placeholder">No waggle sets — choose some in section 2.</span>'}</div>
         </div></div>`;
@@ -4556,6 +4602,7 @@ function onGuildChange(restoring){
   if(hcr){ const isEmp=guild==='Empath'; hcr.style.display=isEmp?'':'none'; if(!isEmp){ (S.hunts||[]).forEach(h=>{ h.creature=''; }); const s=document.getElementById('huntCreatureType'); if(s) s.value=''; } }
   if(!TOUCHED.has('trainWithSpells')){ T.trainWithSpells=MAGIC_GUILDS.includes(guild)?baseToggle('trainWithSpells'):false; paintToggle('trainWithSpells'); }
   const tws=document.getElementById('tws-row'); if(tws) tws.style.display=MAGIC_GUILDS.includes(guild)?'':'none';
+  syncToggleRows();
   updateCurrentPreview();
 }
 const THIEF_KHRI={Subtlety:THIEF_SUBTLETY,Finesse:THIEF_FINESSE,Potence:THIEF_POTENCE};
@@ -4589,7 +4636,7 @@ function togA(k){
 function syncToggleRows(){
   const show=(id,on)=>{ const el=document.getElementById(id); if(el) el.style.display=on?'':'none'; };
   show('burgle-extra',T.hasBurgle); show('boxes-extra',T.hasBoxes); show('refill-town-row',!T.skipRingRefill);
-  show('component-container-row',T.harvestTraps);
+  show('harvest-traps-row',v('guild')==='Thief'); show('component-container-row',T.harvestTraps);
   show('water-holder-neutral-row',T.useFavorAltars||v('guild')==='Cleric');
   const et=v('burgleEntryType')||'lockpick';
   show('burgle-lockpick-row',/lockpick|cycle/.test(et)); show('burgle-rope-row',/rope|cycle/.test(et));

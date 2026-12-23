@@ -1,3 +1,9 @@
+# Empty settings, pick and the spell editor
+
+- Settings with no value are left out instead of written as `null`. Kept: names listed with no value of their own (spells, weapons, restock items, gear sets), and `dissect_priority:`, which stays an empty field. A setting an imported profile leaves empty to turn off a base.yaml default is written as an empty field.
+- `pick`: settings that are `false` are left out. `use_glance`, `harvest_traps` and `component_container` are only written for Thieves (`component_container` also when `sell_loot_traps` is on, because sell-loot needs it), and Harvest traps only shows for them.
+- Spell editor: `training_spells` and `combat_spell_training` only offer the skill the spell trains (plus Sorcery for another guild's spell); `waggle_sets` only lists the ticked sets.
+
 # Room settings grouped
 
 - Every setting ending in `_room` is written in Basic Setup, right under `safe_room`, including imported ones and Extra YAML.

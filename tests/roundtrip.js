@@ -5,7 +5,8 @@ const {load,tick,psych}=require('./load');const fs=require('fs'),path=require('p
 const dir=path.join(__dirname,'../../dr-scripts/profiles/Samples');
 const files=fs.readdirSync(dir,{recursive:true}).filter(f=>/\.yaml$/.test(f)).map(f=>path.join(dir,f));
 const base=psych(fs.readFileSync(path.join(__dirname,'../../dr-scripts/profiles/base.yaml'),'utf8')).data;
-const canon=x=>Array.isArray(x)?x.map(canon):(x&&typeof x==='object')?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;
+// empty values, and pick settings that are off, are left out of the file
+const canon=(x,p)=>Array.isArray(x)?x.map(y=>canon(y)):(x&&typeof x==='object')?Object.fromEntries(Object.keys(x).sort().filter(k=>x[k]!==null&&!(p==='pick'&&x[k]===false&&k!=='use_glance')).map(k=>[k,canon(x[k],k)])):x;
 (async()=>{
   let bad=0;
   for(const f of files){
@@ -17,7 +18,7 @@ const canon=x=>Array.isArray(x)?x.map(canon):(x&&typeof x==='object')?Object.fro
     // import removes deprecated settings, so compare with the page's own
     // conversion of the original (every other key must come back unchanged)
     const A=Object.assign({},base,w.migrateProfile(o.data,{unknown:false}).doc), B=Object.assign({},base,p.data);
-    const diffs=[...new Set([...Object.keys(A),...Object.keys(B)])].filter(k=>JSON.stringify(canon(A[k]??null))!==JSON.stringify(canon(B[k]??null)));
+    const diffs=[...new Set([...Object.keys(A),...Object.keys(B)])].filter(k=>JSON.stringify(canon(A[k]??null,k))!==JSON.stringify(canon(B[k]??null,k)));
     if(diffs.length||dom.errors.length){ bad++; console.log(path.relative(dir,f),'DIFF',diffs.map(k=>k+': '+String(JSON.stringify(A[k])).slice(0,90)+' => '+String(JSON.stringify(B[k])).slice(0,90)).join('\n   '),dom.errors.slice(0,2)); }
   }
   console.log(files.length,'files,',bad,'with differences');
